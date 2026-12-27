@@ -125,10 +125,11 @@ record PerlinRidge(float frequency, int octaves, float lacunarity, float gain, I
 		return o instanceof PerlinRidge other && other.frequency == this.frequency && other.octaves == this.octaves && other.lacunarity == this.lacunarity && other.gain == this.gain && other.interpolation.equals(this.interpolation);
 	}
 	
-	private static float[] calculateSpectralWeights(int octaves, float lacunarity) {
+	static float[] calculateSpectralWeights(int octaves, float lacunarity) {
 		float frequency = 1.0F;
 		float[] spectralWeights = new float[octaves];
-		for(int i = 0; i < spectralWeights.length; i++) {
+		// A zero-frequency octave contributes neither signal nor normalization weight.
+		for (int i = 0; i < spectralWeights.length && frequency != 0.0F; i++) {
 			spectralWeights[i] = NoiseUtil.pow(frequency, -1.0F);
 			frequency *= lacunarity;
 		}
