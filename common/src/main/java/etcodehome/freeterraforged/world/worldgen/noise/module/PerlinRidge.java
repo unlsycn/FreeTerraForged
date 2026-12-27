@@ -8,6 +8,8 @@ import etcodehome.freeterraforged.world.worldgen.noise.function.Interpolation;
 import etcodehome.freeterraforged.world.worldgen.noise.NoiseUtil;
 
 record PerlinRidge(float frequency, int octaves, float lacunarity, float gain, Interpolation interpolation, float[] spectralWeights, float min, float max) implements Noise {
+	static final int MAX_OCTAVES = 30;
+
 	public static final MapCodec<PerlinRidge> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
 		Codec.FLOAT.fieldOf("frequency").forGetter(PerlinRidge::frequency),
 		Codec.INT.fieldOf("octaves").forGetter(PerlinRidge::octaves),
@@ -17,7 +19,7 @@ record PerlinRidge(float frequency, int octaves, float lacunarity, float gain, I
 	).apply(instance, PerlinRidge::new));
 	
 	public PerlinRidge(float frequency, int octaves, float lacunarity, float gain, Interpolation interpolation) {
-		this(frequency, octaves, lacunarity, gain, interpolation, calculateSpectralWeights(octaves, lacunarity));
+		this(frequency, octaves, lacunarity, gain, interpolation, calculateSpectralWeights(octaves, lacunarity, gain));
 	}
 	
 	private PerlinRidge(float frequency, int octaves, float lacunarity, float gain, Interpolation interpolation, float[] spectralWeights) {
@@ -25,7 +27,7 @@ record PerlinRidge(float frequency, int octaves, float lacunarity, float gain, I
 	}
 	
 	public PerlinRidge {
-		octaves = Math.min(octaves, 30);
+		octaves = Math.min(octaves, MAX_OCTAVES);
 	}
 
 	@Override
@@ -125,9 +127,17 @@ record PerlinRidge(float frequency, int octaves, float lacunarity, float gain, I
 		return o instanceof PerlinRidge other && other.frequency == this.frequency && other.octaves == this.octaves && other.lacunarity == this.lacunarity && other.gain == this.gain && other.interpolation.equals(this.interpolation);
 	}
 	
-	private static float[] calculateSpectralWeights(int octaves, float lacunarity) {
+	static float[] calculateSpectralWeights(int octaves, float lacunarity, float gain) {
 		float frequency = 1.0F;
 		float[] spectralWeights = new float[octaves];
+		if (lacunarity == 0.0F && octaves > 0) {
+			// As lacunarity approaches zero, the last active reciprocal frequency
+			// dominates both the sum and its bound. With zero gain, the initial
+			// amplitude still feeds the second octave, but no subsequent ones.
+			int active = Math.min(octaves, gain == 0.0F ? 2 : MAX_OCTAVES);
+			spectralWeights[active - 1] = 1.0F;
+			return spectralWeights;
+		}
 		for(int i = 0; i < spectralWeights.length; i++) {
 			spectralWeights[i] = NoiseUtil.pow(frequency, -1.0F);
 			frequency *= lacunarity;

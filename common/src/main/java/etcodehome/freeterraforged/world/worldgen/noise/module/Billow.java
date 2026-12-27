@@ -17,7 +17,7 @@ record Billow(float frequency, int octaves, float lacunarity, float gain, Interp
 	).apply(instance, Billow::new));
 	
 	public Billow(float frequency, int octaves, float lacunarity, float gain, Interpolation interpolation) {
-		this(frequency, octaves, lacunarity, gain, interpolation, calculateSpectralWeights(octaves, lacunarity));
+		this(frequency, octaves, lacunarity, gain, interpolation, PerlinRidge.calculateSpectralWeights(octaves, lacunarity, gain));
 	}
 	
 	private Billow(float frequency, int octaves, float lacunarity, float gain, Interpolation interpolation, float[] spectralWeights) {
@@ -25,7 +25,7 @@ record Billow(float frequency, int octaves, float lacunarity, float gain, Interp
 	}
 	
 	public Billow {
-		octaves = Math.min(octaves, 30);
+		octaves = Math.min(octaves, PerlinRidge.MAX_OCTAVES);
 	}
 	
 	@Override
@@ -78,16 +78,6 @@ record Billow(float frequency, int octaves, float lacunarity, float gain, Interp
 	@Override
 	public boolean equals(Object o) {
 		return o instanceof Billow other && other.frequency == this.frequency && other.octaves == this.octaves && other.lacunarity == this.lacunarity && other.gain == this.gain && other.interpolation.equals(this.interpolation);
-	}
-	
-	private static float[] calculateSpectralWeights(int octaves, float lacunarity) {
-		float frequency = 1.0F;
-		float[] spectralWeights = new float[octaves];
-		for(int i = 0; i < spectralWeights.length; i++) {
-			spectralWeights[i] = NoiseUtil.pow(frequency, -1.0F);
-			frequency *= lacunarity;
-		}
-		return spectralWeights;
 	}
 	
 	private static float calculateMaxBound(float[] spectralWeights, float gain) {

@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import etcodehome.freeterraforged.data.worldgen.preset.PresetManager;
+import etcodehome.freeterraforged.data.worldgen.preset.settings.ClimateSettings.BiomeNoise.EdgeType;
 import etcodehome.freeterraforged.data.worldgen.preset.settings.ClimateSettings.RangeValue.NoiseType;
 import etcodehome.freeterraforged.registries.FTFBuiltInRegistries;
 import etcodehome.freeterraforged.registries.FTFRegistries;
@@ -99,6 +100,27 @@ public class ClimateNoiseTypeTest {
 
 		assertEquals(NoiseType.SIN, decoded.temperature.type);
 		assertEquals(NoiseType.SIMPLEX, decoded.moisture.type);
+	}
+
+	@Test
+	void zeroLacunarityMatchesThePositiveLimitOfRidgeNoise() {
+		for (var type : new EdgeType[]{EdgeType.PERLIN_RIDGE, EdgeType.BILLOW}) {
+			var edge = Presets.makeFTFDefault().climate().biomeEdgeShape;
+			edge.type = type;
+			edge.lacunarity = 0.0F;
+			for (float gain : new float[]{0.0F, 0.5F}) {
+				edge.gain = gain;
+				var reference = edge.copy();
+				reference.lacunarity = 1.0e-5F;
+				var noise = edge.build(0);
+				float value = noise.compute(49, 32, 0);
+				assertTrue(Float.isFinite(value));
+				assertEquals(reference.build(0).compute(49, 32, 0), value, 1.0e-4F);
+				float[] batch = new float[1];
+				noise.computeBatch(new float[]{49}, new float[]{32}, batch, 1, 0);
+				assertEquals(value, batch[0]);
+			}
+		}
 	}
 
 	@Test
