@@ -23,6 +23,7 @@ import etcodehome.freeterraforged.world.worldgen.biome.Continentalness;
 import etcodehome.freeterraforged.world.worldgen.biome.ReferenceWeirdness;
 import etcodehome.freeterraforged.world.worldgen.biome.ReferenceWeirdness;
 import etcodehome.freeterraforged.world.worldgen.cell.Cell;
+import etcodehome.freeterraforged.world.worldgen.cell.filter.ChunkFilterGrid;
 import etcodehome.freeterraforged.world.worldgen.cell.heightmap.Heightmap;
 import etcodehome.freeterraforged.world.worldgen.cell.heightmap.Levels;
 import etcodehome.freeterraforged.world.worldgen.cell.heightmap.WorldLookup;
@@ -50,6 +51,25 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field, Den
 
 	public static Cell getCachedOrLookup(WorldLookup lookup, int blockX, int blockZ, boolean sampleClimate) {
 		return WorldgenThreadCaches.current().cellSampler2d.getAndUpdate(lookup, blockX, blockZ, sampleClimate);
+	}
+
+	/**
+	 * Biome decisions that cross a region boundary need the same filtered column even
+	 * when a neighbouring region has not been generated. Bounded locate and preview
+	 * scopes supply their own terrain and must never cause a live region load here.
+	 */
+	public static Cell getCoastalCell(WorldLookup lookup, int blockX, int blockZ) {
+		var context = lookup.getContext();
+		if (context == null || context.filteredChunkCache == null) {
+			return getCachedOrLookup(lookup, blockX, blockZ, true);
+		}
+		for (LookupFrame frame = LOOKUP_OVERRIDE.get(); frame != null; frame = frame.previous) {
+			if (frame.owner == lookup) {
+				return getCachedOrLookup(lookup, blockX, blockZ, true);
+			}
+		}
+		Cell[] chunk = context.filteredChunkCache.getFilteredChunk(blockX >> 4, blockZ >> 4);
+		return ChunkFilterGrid.getPaddedCell(chunk, blockX & 15, blockZ & 15);
 	}
 
 	/**
